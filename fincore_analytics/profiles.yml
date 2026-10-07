@@ -1,0 +1,17 @@
+# Local and Airflow runs:
+#   dbt run --project-dir fincore_analytics --profiles-dir fincore_analytics
+# Inside the Airflow image, WAREHOUSE_HOST=warehouse and WAREHOUSE_PORT=5432.
+# On the host machine the warehouse is published on localhost:5433.
+fincore_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('WAREHOUSE_HOST', 'localhost') }}"
+      port: "{{ env_var('WAREHOUSE_PORT', '5433') | as_number }}"
+      user: "{{ env_var('WAREHOUSE_USER', 'db_user') }}"
+      password: "{{ env_var('WAREHOUSE_PASSWORD', 'db_password') }}"
+      dbname: "{{ env_var('WAREHOUSE_DB', 'warehouse') }}"
+      schema: analytics
+      threads: 4
+      sslmode: disable

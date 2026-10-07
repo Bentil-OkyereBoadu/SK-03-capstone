@@ -1,0 +1,132 @@
+version: 2
+
+models:
+  - name: stg_trades
+    description: >
+      One row per processed FIX trade. Tag columns are renamed, cast, and
+      blank descriptive fields are coalesced. price falls back from last
+      price to order price to average price.
+    columns:
+      - name: order_id
+        description: FIX tag 37.
+      - name: portfolio_id
+        description: FIX tag 1, the account that owns the trade.
+      - name: symbol
+        description: FIX tag 55, uppercase and without separators.
+      - name: side
+        description: BUY or SELL.
+      - name: quantity
+        description: FIX tag 32, the executed quantity.
+      - name: price
+        description: Executed price. Tag 31, then tag 44, then tag 6.
+      - name: average_price
+        description: FIX tag 6. Cost used in realized P&L.
+      - name: trade_date
+        description: FIX tag 75, or the transaction timestamp when tag 75 is blank.
+
+  - name: stg_market_data
+    description: >
+      One row per processed quote with a positive close. The symbol is the
+      equity or futures symbol, the FX pair, or the bond ticker.
+    columns:
+      - name: symbol
+        description: Canonical instrument symbol for this asset class.
+      - name: quote_date
+        description: UTC date of quote_ts.
+      - name: close_price
+        description: Clean close. Rows at or below zero are dropped, and this test guards the view.
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+
+  - name: stg_portfolio
+    description: One marked position. account_id is the portfolio.
+    columns:
+      - name: account_id
+        description: Portfolio account.
+      - name: as_of_date
+        description: Snapshot date.
+      - name: mtm_usd
+        description: Signed USD mark-to-market.
+
+  - name: fct_daily_trades
+    description: >
+      One row per trade. Carries the staged trade fields plus the same-day
+      equity close, the FX rate to USD, and realized_pnl.
+    columns:
+      - name: order_id
+        description: Trade grain. One row per order id.
+        tests:
+          - not_null
+          - unique
+      - name: symbol
+        tests:
+          - not_null
+      - name: trade_date
+        tests:
+          - not_null
+      - name: quantity
+        description: Executed quantity. Must be greater than zero.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: price
+        description: Executed price. Must be greater than zero.
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: side
+        tests:
+          - accepted_values:
+              values: ["BUY", "SELL"]
+      - name: realized_pnl
+        description: >
+          (close_price - average_price) * quantity * side sign * FX to USD.
+          Null when the close, cost, quantity, side, or FX rate is missing.
+
+  - name: dim_instrument
+    description: >
+      One row per symbol within an asset class. Built from the latest market
+      quote and the instrument_metadata seed. The same ticker can be both an
+      equity and a bond, so the grain is asset class plus symbol.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - asset_class
+            - symbol
+    columns:
+      - name: instrument_key
+        description: asset_class and symbol joined by a pipe.
+        tests:
+          - not_null
+          - unique
+      - name: symbol
+        tests:
+          - not_null
+      - name: asset_class
+        tests:
+          - not_null
+
+  - name: agg_portfolio_pnl
+    description: >
+      One row per portfolio per date. total_pnl sums fct_daily_trades.realized_pnl.
+      position_count and total_market_value come from the portfolio snapshot.
+      The singular test assert_agg_portfolio_pnl_matches_trades checks the sum.
+    columns:
+      - name: portfolio_id
+        tests:
+          - not_null
+      - name: pnl_date
+        tests:
+          - not_null
+      - name: total_pnl
+        description: Exact sum of realized_pnl for this portfolio and date. Null when that book had no trades.
+      - name: position_count
+        description: Number of snapshot positions. Zero when the book traded but had no snapshot.
+      - name: total_market_value
+        description: Sum of position mtm_usd. Null when the book had no snapshot.

@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinCore pipeline monitoring</title>
+  <style>
+    :root {
+      --bg: #10161c;
+      --card: #17212b;
+      --ink: #e7eef5;
+      --muted: #8ea0b3;
+      --faint: #6d8094;
+      --line: #2a3948;
+      --green: #3cbe8c;
+      --blue: #79b8ff;
+      --amber: #e3b341;
+      --red: #f07178;
+      --violet: #c4b5fd;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.45 "Segoe UI", "Helvetica Neue", sans-serif;
+    }
+
+    button, input { font: inherit; color: inherit; }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 22px 48px;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: flex-end;
+      margin-bottom: 18px;
+    }
+
+    .brand { display: flex; gap: 14px; align-items: center; }
+
+    .mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: #12352c;
+      color: var(--green);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 2px 0 0; font-size: 28px; font-weight: 650; letter-spacing: -0.03em; }
+
+    .top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+    .asof { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .file-btn, .ghost {
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+
+    .file-btn input { display: none; }
+
+    .file-btn:hover, .ghost:hover { border-color: #3d5166; }
+
+    .note, .error {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #14202a;
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+
+    .error { color: var(--red); display: none; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .kpi { padding: 14px 14px 12px; }
+
+    .kpi p, .card-head p { margin: 0; color: var(--muted); }
+
+    .kpi .label { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+    .kpi strong {
+      display: block;
+      margin: 8px 0 4px;
+      font-size: 26px;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi .sub { font-size: 12px; min-height: 32px; }
+
+    .kpi.good strong { color: var(--green); }
+    .kpi.warn strong { color: var(--amber); }
+    .kpi.bad strong { color: var(--red); }
+
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .span-2 { grid-column: 1 / -1; }
+
+    .card { padding: 16px 16px 12px; }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+
+    h2 { margin: 0; font-size: 16px; font-weight: 650; }
+
+    .card-head p, .source { font-size: 13px; }
+
+    .source { margin: 8px 0 0; color: var(--faint); }
+
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+
+    .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+    .swatch.dashed { background: linear-gradient(90deg, var(--sw, var(--muted)) 60%, transparent 60%); background-size: 6px 3px; height: 3px; }
+    .swatch.box { height: 8px; border-radius: 2px; }
+
+    .chart { width: 100%; min-height: 220px; }
+
+    .chart svg { display: block; width: 100%; height: auto; }
+
+    .sla-layout {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      margin-top: 18px;
+    }
+
+    .sla-num { text-align: center; min-width: 92px; }
+
+    .sla-num b {
+      display: block;
+      font-size: 32px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    .sla-num span { color: var(--muted); font-size: 12px; }
+
+    .sla-num.before b { color: var(--green); }
+    .sla-num.after b { color: var(--red); }
+
+    .split {
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: #101820;
+    }
+
+    .split i { display: block; height: 100%; }
+    .split .before { background: var(--green); }
+    .split .after { background: var(--red); }
+
+    .days {
+      display: grid;
+      grid-template-columns: repeat(30, minmax(0, 1fr));
+      gap: 3px;
+      margin-top: 18px;
+    }
+
+    .day {
+      height: 26px;
+      border-radius: 4px;
+      background: var(--green);
+    }
+
+    .day.late { background: var(--red); }
+    .day.open { background: #3d5166; }
+
+    .empty { margin: 36px 0; color: var(--muted); }
+
+    .day-scale {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      color: var(--faint);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .config { margin-top: 16px; }
+
+    .config dl {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 18px;
+      margin: 12px 0 0;
+    }
+
+    .config dt { font-weight: 650; }
+    .config dd { margin: 4px 0 0; color: var(--muted); }
+
+    pre {
+      margin: 14px 0 0;
+      padding: 12px 14px;
+      overflow: auto;
+      background: #101820;
+      border-radius: 8px;
+      color: #c5d4e4;
+      font: 12px/1.5 ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace;
+    }
+
+    details { margin-top: 16px; }
+    summary { cursor: pointer; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; font-size: 13px; }
+    th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--faint); font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+    tr.late td.sla, tr.fail td.rate { color: var(--red); }
+    td.ok { color: var(--green); }
+
+    .tip {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      background: #0d141b;
+      border: 1px solid #3d5166;
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-width: 180px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .tip[hidden] { display: none; }
+    .tip p { margin: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tip p:first-child { color: var(--ink); font-weight: 650; margin-bottom: 4px; }
+
+    @media (max-width: 980px) {
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .charts, .config dl { grid-template-columns: 1fr; }
+      .span-2 { grid-column: auto; }
+      .top { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (max-width: 640px) {
+      .kpis, .sla-layout { grid-template-columns: 1fr; }
+      .sla-num { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <div class="mark">FC</div>
+        <div>
+          <p class="eyebrow">fincore_daily_pipeline</p>
+          <h1>Monitoring</h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <p class="asof" id="asof"></p>
+        <button class="ghost" id="refresh" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <p class="note" id="note"></p>
+    <p class="error" id="error"></p>
+
+    <section class="kpis" aria-label="Latest run">
+      <article class="kpi" id="kpi-spark"><p class="label">Spark duration</p><strong>–</strong><p class="sub"></p></article>
+      <article class="kpi" id="kpi-rows"><p class="label">Records</p><strong>–</strong><p class="sub"></p></article>
+      <article class="kpi" id="kpi-reject"><p class="label">Rejection rate</p><strong>–</strong><p class="sub"></p></article>
+      <article class="kpi" id="kpi-sla"><p class="label">SLA compliance</p><strong>–</strong><p class="sub"></p></article>
+      <article class="kpi" id="kpi-dbt"><p class="label">dbt pass rate</p><strong>–</strong><p class="sub"></p></article>
+    </section>
+
+    <section class="charts">
+      <article class="card span-2">
+        <div class="card-head">
+          <div>
+            <h2>Spark job duration</h2>
+            <p><code>spark_etl</code> duration from the task log.</p>
+          </div>
+          <div class="legend" id="legend-spark"></div>
+        </div>
+        <div class="chart" id="chart-spark"></div>
+        <p class="source" id="spark-note">Wall time from task start to success. The dashed line is the 30-day median.</p>
+      </article>
+
+      <article class="card span-2">
+        <div class="card-head">
+          <div>
+            <h2>Record count per run</h2>
+            <p>Total, clean, and rejected trades.</p>
+          </div>
+          <div class="legend" id="legend-counts"></div>
+        </div>
+        <div class="chart" id="chart-counts"></div>
+        <p class="source">Total and clean share the left axis. Rejected rows use the right axis. Rejected = total − clean, so a row that breaks more than one rule is counted once.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h2>Rejection rate</h2>
+            <p>Rejected rows as a percentage of the run.</p>
+          </div>
+          <div class="legend" id="legend-reject"></div>
+        </div>
+        <div class="chart" id="chart-reject"></div>
+        <p class="source">Quality gate passes only when this rate is under 2%.</p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h2>SLA compliance</h2>
+            <p>Runs completing before 06:30 UTC versus after.</p>
+          </div>
+        </div>
+        <div class="sla-layout">
+          <div class="sla-num before"><b id="sla-before">–</b><span>Before 06:30</span></div>
+          <div class="split" id="sla-split" aria-hidden="true"></div>
+          <div class="sla-num after"><b id="sla-after">–</b><span>After 06:30</span></div>
+        </div>
+        <div class="days" id="sla-days"></div>
+        <div class="day-scale"><span id="sla-start"></span><span id="sla-end"></span></div>
+        <p class="source">The schedule starts at 00:30 UTC. The 6-hour SLA on <code>dbt.dbt_test</code> means the run meets the deadline at or before 06:30 UTC. A finish at 06:30 is counted as before.</p>
+      </article>
+
+      <article class="card span-2">
+        <div class="card-head">
+          <div>
+            <h2>dbt test pass rate</h2>
+            <p>Passed tests divided by tests executed, per run.</p>
+          </div>
+          <div class="legend" id="legend-dbt"></div>
+        </div>
+        <div class="chart" id="chart-dbt"></div>
+        <p class="source">Pass and warn counts come from the <code>Done.</code> summary in the <code>dbt.dbt_test</code> log. A gap is a run whose log has no test summary.</p>
+      </article>
+    </section>
+
+    <section class="card config">
+      <h2>Measurement</h2>
+      <dl>
+        <div>
+          <dt>Spark duration</dt>
+          <dd>Duration of Airflow task <code>spark_etl</code>, the <code>spark-submit</code> of <code>jobs/etl_job.py</code>.</dd>
+        </div>
+        <div>
+          <dt>Record counts</dt>
+          <dd>The <code>clean_trades</code> and <code>total_trades</code> line in the <code>spark_etl</code> log, written when the job saves <code>YYYY-MM-DD_metrics.json</code>. If that line is missing, the page reads the metrics object from MinIO.</dd>
+        </div>
+        <div>
+          <dt>Rejection rate</dt>
+          <dd><code>(total − clean) / total</code>, the same ratio as <code>quality_metrics.reject_rate</code>. The gate limit is 2%.</dd>
+        </div>
+        <div>
+          <dt>SLA</dt>
+          <dd>The latest task end time in the run, from the Airflow log, counted as before 06:30 UTC or after.</dd>
+        </div>
+        <div>
+          <dt>dbt pass rate</dt>
+          <dd>Passed and warned tests divided by tests that ran. Read from the <code>dbt.dbt_test</code> log.</dd>
+        </div>
+        <div>
+          <dt>Refresh</dt>
+          <dd>Open this page through <code>python monitoring/serve.py</code>. It reloads <code>/api/runs</code> from the logs every 30 seconds.</dd>
+        </div>
+      </dl>
+      <pre>python monitoring/serve.py</pre>
+    </section>
+
+    <details class="card">
+      <summary>Run log</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Trade date</th>
+            <th>Spark</th>
+            <th>Total</th>
+            <th>Clean</th>
+            <th>Rejected</th>
+            <th>Reject %</th>
+            <th>Finished (UTC)</th>
+            <th>SLA</th>
+            <th>dbt</th>
+          </tr>
+        </thead>
+        <tbody id="log"></tbody>
+      </table>
+    </details>
+  </div>
+  <div class="tip" id="tip" hidden></div>
+
+  <script>
+    const REJECT_LIMIT = 0.02;
+    const SLA_HOUR = 6;
+    const SLA_MINUTE = 30;
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const state = { runs: [], note: "", collectedAt: "" };
+
+    function optionalNum(value) {
+      if (value == null || value === "") return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function normalize(row) {
+      const tradeDate = String(row.trade_date || row.date || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tradeDate)) throw new Error("Each run needs trade_date as YYYY-MM-DD.");
+      const total = optionalNum(row.total_trade_count ?? row.total);
+      const clean = optionalNum(row.clean_trade_count ?? row.clean);
+      const hasCounts = total != null && clean != null;
+      const rejected = hasCounts ? Math.max(total - clean, 0) : null;
+      const finished = row.finished_at ? new Date(row.finished_at) : null;
+      const finishedOk = finished && !Number.isNaN(finished.getTime()) ? finished : null;
+      const dbtTotal = optionalNum(row.dbt_tests_total ?? row.dbt_total);
+      const dbtPassed = optionalNum(row.dbt_tests_passed ?? row.dbt_passed);
+      let onTime = null;
+      if (finishedOk) {
+        const deadline = Date.UTC(
+          finishedOk.getUTCFullYear(),
+          finishedOk.getUTCMonth(),
+          finishedOk.getUTCDate(),
+          SLA_HOUR,
+          SLA_MINUTE
+        );
+        onTime = finishedOk.getTime() <= deadline;
+      }
+      return {
+        run_id: row.run_id || "",
+        trade_date: tradeDate,
+        status: row.status || "",
+        spark_duration_seconds: optionalNum(row.spark_duration_seconds ?? row.duration_seconds),
+        total_trade_count: hasCounts ? total : null,
+        clean_trade_count: hasCounts ? clean : null,
+        rejected,
+        reject_rate: !hasCounts ? null : total <= 0 ? 1 : rejected / total,
+        finished_at: finishedOk ? finishedOk.toISOString().replace(".000Z", "Z") : null,
+        finished: finishedOk,
+        on_time: onTime,
+        dbt_tests_passed: dbtTotal > 0 ? dbtPassed : null,
+        dbt_tests_total: dbtTotal > 0 ? dbtTotal : null,
+        dbt_rate: dbtTotal > 0 ? dbtPassed / dbtTotal : null
+      };
+    }
+
+    function fmtDay(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return String(d).padStart(2, "0") + " " + MONTHS[m - 1];
+    }
+
+    function fmtInt(n) {
+      return Math.round(n).toLocaleString("en-US");
+    }
+
+    function fmtPct(rate) {
+      return (rate * 100).toFixed(2) + "%";
+    }
+
+    function fmtDuration(sec) {
+      const s = Math.round(sec);
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      if (m >= 60) return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
+      return m + "m " + String(rem).padStart(2, "0") + "s";
+    }
+
+    function fmtClock(date) {
+      const iso = date.toISOString();
+      return fmtDay(iso.slice(0, 10)) + " " + iso.slice(11, 16);
+    }
+
+    function fmtK(n) {
+      const abs = Math.abs(n);
+      if (abs < 500) return "0";
+      const k = abs / 1000;
+      const rounded = k >= 100 ? Math.round(k) : Math.round(k * 10) / 10;
+      const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+      return (n < 0 ? "-" : "") + text + "k";
+    }
+
+    function sparkYMaxMinutes(minutes) {
+      const mid = median(minutes);
+      const limit = Math.max(mid * 4, mid + 4);
+      const body = minutes.filter((value) => value <= limit);
+      const peak = Math.max(...(body.length ? body : minutes));
+      return Math.max(4, Math.ceil(peak * 1.35));
+    }
+
+    function median(values) {
+      const sorted = values.slice().sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      if (!sorted.length) return 0;
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function setKpi(id, value, sub, tone) {
+      const card = document.getElementById(id);
+      card.classList.remove("good", "warn", "bad");
+      if (tone) card.classList.add(tone);
+      card.querySelector("strong").textContent = value;
+      card.querySelector(".sub").textContent = sub;
+    }
+
+    function legend(id, items) {
+      const host = document.getElementById(id);
+      host.replaceChildren();
+      items.forEach((item) => {
+        const span = document.createElement("span");
+        const sw = document.createElement("i");
+        sw.className = "swatch" + (item.dashed ? " dashed" : "") + (item.box ? " box" : "");
+        sw.style.background = item.dashed ? "" : item.color;
+        sw.style.setProperty("--sw", item.color);
+        if (item.dashed) sw.style.color = item.color;
+        span.append(sw, document.createTextNode(item.label));
+        host.appendChild(span);
+      });
+    }
+
+    function svgEl(name, attrs) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      return node;
+    }
+
+    function niceTicks(min, max, count) {
+      const span = max - min || 1;
+      const raw = span / (count - 1);
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      const err = raw / pow;
+      const step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * pow;
+      const start = Math.ceil((min - step * 1e-6) / step) * step;
+      const ticks = [];
+      for (let v = start; v <= max + step * 0.01; v += step) ticks.push(Number(v.toFixed(8)));
+      return ticks;
+    }
+
+    function drawChart(host, spec) {
+      const width = Math.max(host.clientWidth, 320);
+      const height = spec.height;
+      const pad = { l: 52, r: spec.y2 ? 52 : 16, t: 14, b: 28 };
+      const n = spec.labels.length;
+      const slot = (width - pad.l - pad.r) / Math.max(n, 1);
+      const xAt = (i) => pad.l + slot * (i + 0.5);
+      const yAt = (v) => {
+        const span = spec.yMax - spec.yMin || 1;
+        return pad.t + (1 - (v - spec.yMin) / span) * (height - pad.t - pad.b);
+      };
+      const y2At = (v) => {
+        const span = spec.y2.max - spec.y2.min || 1;
+        return pad.t + (1 - (v - spec.y2.min) / span) * (height - pad.t - pad.b);
+      };
+      const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img" });
+      svg.setAttribute("aria-label", spec.label);
+
+      const plotBottom = height - pad.b;
+      niceTicks(spec.yMin, spec.yMax, spec.tickCount || 5).forEach((tick) => {
+        if (tick < spec.yMin - 1e-9 || tick > spec.yMax + 1e-9) return;
+        const y = yAt(tick);
+        svg.appendChild(svgEl("line", { x1: pad.l, x2: width - pad.r, y1: y, y2: y, stroke: "#2a3948", "stroke-width": 1 }));
+        const text = svgEl("text", { x: pad.l - 8, y: y + 4, fill: "#6d8094", "font-size": 11, "text-anchor": "end" });
+        text.textContent = spec.yFormat(tick);
+        svg.appendChild(text);
+      });
+
+      if (spec.y2) {
+        niceTicks(spec.y2.min, spec.y2.max, 5).forEach((tick) => {
+          if (tick < spec.y2.min - 1e-9 || tick > spec.y2.max + 1e-9) return;
+          const text = svgEl("text", { x: width - pad.r + 8, y: y2At(tick) + 4, fill: "#e3b341", "font-size": 11 });
+          text.textContent = spec.y2.format(tick);
+          svg.appendChild(text);
+        });
+      }
+
+      if (spec.threshold != null) {
+        const y = yAt(spec.threshold.value);
+        svg.appendChild(svgEl("line", {
+          x1: pad.l, x2: width - pad.r, y1: y, y2: y,
+          stroke: spec.threshold.color, "stroke-width": 1.25, "stroke-dasharray": "4 4"
+        }));
+      }
+
+      if (spec.reference != null) {
+        const y = yAt(spec.reference);
+        svg.appendChild(svgEl("line", {
+          x1: pad.l, x2: width - pad.r, y1: y, y2: y,
+          stroke: "#8ea0b3", "stroke-width": 1.25, "stroke-dasharray": "4 4"
+        }));
+      }
+
+      (spec.bars || []).forEach((bar) => {
+        const scale = bar.axis === "y2" ? y2At : yAt;
+        const zero = bar.axis === "y2" ? spec.y2.min : spec.yMin;
+        bar.values.forEach((value, i) => {
+          if (!value) return;
+          const y = scale(value);
+          const base = scale(zero);
+          const h = Math.max(base - y, 0);
+          svg.appendChild(svgEl("rect", {
+            x: xAt(i) - slot * 0.28,
+            y,
+            width: Math.max(slot * 0.56, 2),
+            height: h,
+            fill: bar.color,
+            opacity: 0.9,
+            rx: 2
+          }));
+        });
+      });
+
+      (spec.lines || []).forEach((line) => {
+        let d = "";
+        let open = false;
+        line.values.forEach((value, i) => {
+          if (value == null || !Number.isFinite(value)) {
+            open = false;
+            return;
+          }
+          d += (open ? "L" : "M") + xAt(i).toFixed(1) + "," + yAt(value).toFixed(1) + " ";
+          open = true;
+        });
+        svg.appendChild(svgEl("path", {
+          d,
+          fill: "none",
+          stroke: line.color,
+          "stroke-width": line.width || 2,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+          "stroke-dasharray": line.dashed ? "5 4" : "none"
+        }));
+        line.values.forEach((value, i) => {
+          if (value == null || !Number.isFinite(value)) return;
+          const fill = line.colors && line.colors[i] ? line.colors[i] : line.color;
+          svg.appendChild(svgEl("circle", { cx: xAt(i), cy: yAt(value), r: 2.6, fill }));
+        });
+      });
+
+      (spec.callouts || []).forEach((callout) => {
+        const x = xAt(callout.index);
+        const anchor = x > width - pad.r - 36 ? "end" : "start";
+        const text = svgEl("text", {
+          x: anchor === "end" ? x - 8 : x + 8,
+          y: Math.max(yAt(callout.y) + 12, 12),
+          fill: callout.color || "#e3b341",
+          "font-size": 11,
+          "text-anchor": anchor
+        });
+        text.textContent = callout.text;
+        svg.appendChild(text);
+      });
+
+      const tickEvery = n > 16 ? 5 : 1;
+      spec.labels.forEach((label, i) => {
+        if (i % tickEvery !== 0 && i !== n - 1) return;
+        const text = svgEl("text", { x: xAt(i), y: height - 8, fill: "#6d8094", "font-size": 11, "text-anchor": "middle" });
+        text.textContent = label;
+        svg.appendChild(text);
+      });
+
+      const guide = svgEl("line", { y1: pad.t, y2: plotBottom, stroke: "#8ea0b3", "stroke-width": 1, visibility: "hidden" });
+      svg.appendChild(guide);
+      const hit = svgEl("rect", { x: 0, y: 0, width, height, fill: "transparent" });
+      hit.addEventListener("pointermove", (event) => {
+        const i = Math.min(n - 1, Math.max(0, Math.floor((event.offsetX - pad.l) / slot)));
+        guide.setAttribute("x1", xAt(i));
+        guide.setAttribute("x2", xAt(i));
+        guide.setAttribute("visibility", "visible");
+        showTip(event, spec.hover(i));
+      });
+      hit.addEventListener("pointerleave", () => {
+        guide.setAttribute("visibility", "hidden");
+        hideTip();
+      });
+      svg.appendChild(hit);
+      host.replaceChildren(svg);
+    }
+
+    function showTip(event, lines) {
+      const tip = document.getElementById("tip");
+      tip.replaceChildren();
+      lines.forEach((line) => {
+        const p = document.createElement("p");
+        p.textContent = line;
+        tip.appendChild(p);
+      });
+      tip.hidden = false;
+      const pad = 14;
+      const rect = tip.getBoundingClientRect();
+      let left = event.clientX + pad;
+      let top = event.clientY + pad;
+      if (left + rect.width > window.innerWidth - 8) left = event.clientX - rect.width - pad;
+      if (top + rect.height > window.innerHeight - 8) top = event.clientY - rect.height - pad;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+
+    function hideTip() {
+      document.getElementById("tip").hidden = true;
+    }
+
+    function known(values) {
+      return values.filter((value) => value != null && Number.isFinite(value));
+    }
+
+    function axisLabels(runs) {
+      const counts = {};
+      runs.forEach((run) => { counts[run.trade_date] = (counts[run.trade_date] || 0) + 1; });
+      return runs.map((run) => {
+        if (counts[run.trade_date] > 1 && run.finished) return run.finished.toISOString().slice(11, 16);
+        return fmtDay(run.trade_date);
+      });
+    }
+
+    function showEmpty(host, message) {
+      host.replaceChildren();
+      const note = document.createElement("p");
+      note.className = "empty";
+      note.textContent = message;
+      host.appendChild(note);
+    }
+
+    function dashDuration(seconds) {
+      return seconds == null ? "–" : fmtDuration(seconds);
+    }
+
+    function dashInt(value) {
+      return value == null ? "–" : fmtInt(value);
+    }
+
+    function dashPct(rate) {
+      return rate == null ? "–" : fmtPct(rate);
+    }
+
+    function render() {
+      const runs = state.runs;
+      const latest = runs[runs.length - 1];
+      const finishedRuns = runs.filter((run) => run.on_time != null);
+      const before = finishedRuns.filter((run) => run.on_time).length;
+      const after = finishedRuns.length - before;
+      const breaches = runs.filter((run) => run.reject_rate != null && run.reject_rate >= REJECT_LIMIT).length;
+      const tested = runs.filter((run) => run.dbt_rate != null);
+      const avgDbt = tested.length ? tested.reduce((sum, run) => sum + run.dbt_rate, 0) / tested.length : null;
+      const sparkSeconds = known(runs.map((run) => run.spark_duration_seconds));
+      const medSpark = median(sparkSeconds);
+      const first = runs[0];
+      const windowText = !first
+        ? "No runs"
+        : first.trade_date === latest.trade_date
+          ? fmtDay(latest.trade_date) + " " + latest.trade_date.slice(0, 4) + " · " + runs.length + " runs"
+          : fmtDay(first.trade_date) + " – " + fmtDay(latest.trade_date) + " " + latest.trade_date.slice(0, 4) + " · " + runs.length + " runs";
+      document.getElementById("asof").textContent = windowText;
+      document.getElementById("note").textContent = state.note || (runs.length ? runs.length + " runs from the pipeline logs." : "No pipeline runs in the logs yet.");
+
+      setKpi(
+        "kpi-spark",
+        latest && latest.spark_duration_seconds != null ? fmtDuration(latest.spark_duration_seconds) : "–",
+        sparkSeconds.length ? "Median " + fmtDuration(medSpark) + " across " + sparkSeconds.length + " spark_etl tasks" : "No spark_etl task in this window",
+        latest && latest.spark_duration_seconds != null ? "good" : ""
+      );
+      setKpi(
+        "kpi-rows",
+        latest && latest.clean_trade_count != null ? fmtInt(latest.clean_trade_count) : "–",
+        latest && latest.total_trade_count != null
+          ? fmtInt(latest.rejected) + " rejected of " + fmtInt(latest.total_trade_count) + " total"
+          : "No trade counts on the latest run",
+        ""
+      );
+      setKpi(
+        "kpi-reject",
+        latest && latest.reject_rate != null ? fmtPct(latest.reject_rate) : "–",
+        breaches + (breaches === 1 ? " run" : " runs") + " at or above the 2% gate",
+        latest && latest.reject_rate >= REJECT_LIMIT ? "bad" : latest && latest.reject_rate != null ? "good" : ""
+      );
+      setKpi(
+        "kpi-sla",
+        finishedRuns.length ? Math.round((before / finishedRuns.length) * 100) + "%" : "–",
+        before + " before 06:30 · " + after + " after",
+        !finishedRuns.length ? "" : after ? "warn" : "good"
+      );
+      setKpi(
+        "kpi-dbt",
+        latest && latest.dbt_rate != null ? fmtPct(latest.dbt_rate) : "Not run",
+        (avgDbt == null ? "No dbt test summary" : "Window average " + fmtPct(avgDbt)) + " · " + (runs.length - tested.length) + " without tests",
+        latest && latest.dbt_rate === 1 ? "good" : tested.length ? "warn" : ""
+      );
+
+      document.getElementById("sla-before").textContent = String(before);
+      document.getElementById("sla-after").textContent = String(after);
+      const split = document.getElementById("sla-split");
+      split.replaceChildren();
+      const beforeBar = document.createElement("i");
+      beforeBar.className = "before";
+      beforeBar.style.width = (finishedRuns.length ? (before / finishedRuns.length) * 100 : 0) + "%";
+      const afterBar = document.createElement("i");
+      afterBar.className = "after";
+      afterBar.style.width = (finishedRuns.length ? (after / finishedRuns.length) * 100 : 0) + "%";
+      split.append(beforeBar, afterBar);
+      const days = document.getElementById("sla-days");
+      days.replaceChildren();
+      runs.forEach((run) => {
+        const cell = document.createElement("div");
+        cell.className = "day" + (run.on_time === true ? "" : run.on_time === false ? " late" : " open");
+        cell.title = run.finished
+          ? fmtDay(run.trade_date) + " finished " + fmtClock(run.finished) + (run.on_time ? " · before 06:30" : " · after 06:30")
+          : fmtDay(run.trade_date) + " has no finish time";
+        days.appendChild(cell);
+      });
+      days.style.gridTemplateColumns = `repeat(${Math.max(runs.length, 1)}, minmax(0, 1fr))`;
+      document.getElementById("sla-start").textContent = first ? fmtDay(first.trade_date) : "";
+      document.getElementById("sla-end").textContent = latest ? fmtDay(latest.trade_date) : "";
+
+      if (!runs.length) {
+        ["chart-spark", "chart-counts", "chart-reject", "chart-dbt"].forEach((id) => {
+          showEmpty(document.getElementById(id), "No runs in the logs yet.");
+        });
+        document.getElementById("log").replaceChildren();
+        return;
+      }
+
+      const labels = axisLabels(runs);
+      const sparkMinutes = runs.map((run) => (
+        run.spark_duration_seconds == null ? null : run.spark_duration_seconds / 60
+      ));
+      const sparkPresent = known(sparkMinutes);
+      if (!sparkPresent.length) {
+        showEmpty(document.getElementById("chart-spark"), "No spark_etl duration in the logs yet.");
+      } else {
+        const sparkMax = sparkYMaxMinutes(sparkPresent);
+        const sparkPinned = sparkMinutes.some((value) => value != null && value > sparkMax + 0.05);
+        document.getElementById("spark-note").textContent = sparkPinned
+          ? "Wall time from the spark_etl log. The dashed line is the median. Runs above the scale are pinned to the top and labeled with the true duration."
+          : "Wall time from the spark_etl log. The dashed line is the median of runs that reached Spark.";
+        legend("legend-spark", [
+          { label: "Duration", color: "#79b8ff" },
+          { label: "Median", color: "#8ea0b3", dashed: true }
+        ]);
+        drawChart(document.getElementById("chart-spark"), {
+          height: 268,
+          label: "Spark job duration in minutes",
+          labels,
+          yMin: 0,
+          yMax: sparkMax,
+          yFormat: (v) => Math.round(v) + "m",
+          reference: medSpark / 60,
+          lines: [{
+            values: sparkMinutes.map((value) => (value == null ? null : Math.min(value, sparkMax))),
+            colors: sparkMinutes.map((value) => (value != null && value > sparkMax + 0.05 ? "#e3b341" : "#79b8ff")),
+            color: "#79b8ff",
+            width: 2
+          }],
+          callouts: sparkMinutes.flatMap((value, index) => (
+            value != null && value > sparkMax + 0.05
+              ? [{ index, y: sparkMax, text: Math.round(value) + "m", color: "#e3b341" }]
+              : []
+          )),
+          hover: (i) => hoverLines(runs[i])
+        });
+      }
+
+      const totals = runs.map((run) => run.total_trade_count);
+      const cleans = runs.map((run) => run.clean_trade_count);
+      const presentCounts = known(totals.concat(cleans));
+      if (!presentCounts.length) {
+        showEmpty(document.getElementById("chart-counts"), "No trade counts in the logs yet.");
+      } else {
+        const countLow = Math.min(...presentCounts);
+        const countHigh = Math.max(...presentCounts);
+        const countPad = Math.max((countHigh - countLow) * 0.25, countHigh * 0.01);
+        const rejectedMax = Math.max(...known(runs.map((run) => run.rejected)), 1);
+        legend("legend-counts", [
+          { label: "Total", color: "#79b8ff", dashed: true },
+          { label: "Clean", color: "#3cbe8c" },
+          { label: "Rejected", color: "#e3b341", box: true }
+        ]);
+        drawChart(document.getElementById("chart-counts"), {
+          height: 300,
+          label: "Total, clean, and rejected trade counts per run",
+          labels,
+          yMin: countLow - countPad,
+          yMax: countHigh + countPad,
+          yFormat: fmtK,
+          y2: { min: 0, max: niceCeiling(rejectedMax * 1.15), format: fmtK },
+          bars: [{ values: runs.map((run) => run.rejected), color: "#e3b341", axis: "y2" }],
+          lines: [
+            { values: totals, color: "#79b8ff", width: 1.75, dashed: true },
+            { values: cleans, color: "#3cbe8c", width: 2 }
+          ],
+          hover: (i) => hoverLines(runs[i])
+        });
+      }
+
+      const rates = runs.map((run) => (run.reject_rate == null ? null : run.reject_rate * 100));
+      if (!known(rates).length) {
+        showEmpty(document.getElementById("chart-reject"), "No rejection rate in the logs yet.");
+      } else {
+        legend("legend-reject", [
+          { label: "Rejection rate", color: "#f07178" },
+          { label: "2% gate", color: "#e3b341", dashed: true }
+        ]);
+        drawChart(document.getElementById("chart-reject"), {
+          height: 240,
+          label: "Rejection rate per run with a 2 percent gate",
+          labels,
+          yMin: 0,
+          yMax: Math.max(4, Math.ceil(Math.max(...known(rates)) + 1)),
+          yFormat: (v) => v.toFixed(0) + "%",
+          threshold: { value: REJECT_LIMIT * 100, color: "#e3b341" },
+          lines: [{ values: rates, color: "#f07178", width: 2 }],
+          hover: (i) => hoverLines(runs[i])
+        });
+      }
+
+      const dbtRates = runs.map((run) => run.dbt_rate).filter((rate) => rate != null);
+      const dbtLow = dbtRates.length ? Math.min(...dbtRates) : 0;
+      const dbtMin = dbtRates.length > 1 && dbtLow >= 0.75 ? Math.floor((dbtLow - 0.08) * 20) / 20 * 100 : 0;
+      if (!dbtRates.length) {
+        showEmpty(document.getElementById("chart-dbt"), "No dbt.dbt_test summary in the logs yet.");
+      } else {
+        legend("legend-dbt", [{ label: "Pass rate", color: "#c4b5fd" }]);
+        drawChart(document.getElementById("chart-dbt"), {
+          height: 240,
+          label: "dbt test pass rate per run",
+          labels,
+          yMin: dbtMin,
+          yMax: 100,
+          yFormat: (v) => Math.round(v) + "%",
+          lines: [{ values: runs.map((run) => (run.dbt_rate == null ? null : run.dbt_rate * 100)), color: "#c4b5fd", width: 2 }],
+          hover: (i) => hoverLines(runs[i])
+        });
+      }
+
+      const body = document.getElementById("log");
+      body.replaceChildren();
+      runs.forEach((run) => {
+        const tr = document.createElement("tr");
+        if (run.on_time === false) tr.classList.add("late");
+        if (run.reject_rate != null && run.reject_rate >= REJECT_LIMIT) tr.classList.add("fail");
+        const cells = [
+          fmtDay(run.trade_date) + " " + run.trade_date.slice(0, 4),
+          dashDuration(run.spark_duration_seconds),
+          dashInt(run.total_trade_count),
+          dashInt(run.clean_trade_count),
+          dashInt(run.rejected),
+          dashPct(run.reject_rate),
+          run.finished ? fmtClock(run.finished) : "–",
+          run.on_time == null ? "Incomplete" : run.on_time ? "Before 06:30" : "After 06:30",
+          run.dbt_rate == null ? "Not run" : run.dbt_tests_passed + "/" + run.dbt_tests_total + " · " + fmtPct(run.dbt_rate)
+        ];
+        cells.forEach((value, index) => {
+          const td = document.createElement("td");
+          td.textContent = value;
+          if (index === 0 && run.run_id) td.title = run.run_id;
+          if (index === 5 && run.reject_rate != null) td.className = run.reject_rate >= REJECT_LIMIT ? "rate" : "ok";
+          if (index === 7) td.className = run.on_time ? "ok" : run.on_time === false ? "sla" : "";
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    }
+
+    function niceCeiling(value) {
+      if (value <= 0) return 1;
+      const pow = Math.pow(10, Math.floor(Math.log10(value)));
+      const n = value / pow;
+      const ceil = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+      return ceil * pow;
+    }
+
+    function hoverLines(run) {
+      return [
+        fmtDay(run.trade_date) + " " + run.trade_date.slice(0, 4) + (run.status ? " · " + run.status : ""),
+        "Spark " + dashDuration(run.spark_duration_seconds),
+        "Total " + dashInt(run.total_trade_count),
+        "Clean " + dashInt(run.clean_trade_count),
+        "Rejected " + dashInt(run.rejected),
+        "Rejection rate " + dashPct(run.reject_rate),
+        run.finished ? "Finished " + fmtClock(run.finished) + " UTC" : "No finish time",
+        run.on_time == null ? "SLA incomplete" : run.on_time ? "SLA before 06:30" : "SLA after 06:30",
+        run.dbt_rate == null ? "dbt not run" : "dbt " + run.dbt_tests_passed + "/" + run.dbt_tests_total + " (" + fmtPct(run.dbt_rate) + ")"
+      ];
+    }
+
+    function showError(message) {
+      const error = document.getElementById("error");
+      error.style.display = "block";
+      error.textContent = message;
+    }
+
+    let lastPayload = "";
+    let loading = false;
+
+    async function loadRuns() {
+      if (loading) return;
+      loading = true;
+      try {
+        const response = await fetch("/api/runs", { cache: "no-store" });
+        if (!response.ok) throw new Error("The monitoring API returned " + response.status + ".");
+        const text = await response.text();
+        if (text === lastPayload) return;
+        lastPayload = text;
+        const payload = JSON.parse(text);
+        const rows = Array.isArray(payload.runs) ? payload.runs : [];
+        state.runs = rows.map(normalize).slice(-30);
+        state.note = payload.note || "";
+        state.collectedAt = payload.collected_at || "";
+        document.getElementById("error").style.display = "none";
+        render();
+      } catch (err) {
+        showError(err.message || "Could not read pipeline logs. Start the page with: python monitoring/serve.py");
+      } finally {
+        loading = false;
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", () => {
+      lastPayload = "";
+      loadRuns();
+    });
+
+    window.addEventListener("resize", () => {
+      if (state.runs.length) render();
+    });
+
+    if (location.protocol === "file:") {
+      showError("Start the dashboard with: python monitoring/serve.py");
+    } else {
+      loadRuns();
+      setInterval(loadRuns, 30000);
+    }
+  </script>
+</body>
+</html>

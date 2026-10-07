@@ -1,0 +1,45 @@
+name: fincore_analytics
+version: "1.0.0"
+config-version: 2
+profile: fincore_analytics
+require-dbt-version: [">=1.8.0", "<1.9.0"]
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+  - "logs"
+
+models:
+  fincore_analytics:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  fincore_analytics:
+    +schema: staging
+    instrument_metadata:
+      +column_types:
+        symbol: text
+        asset_class: text
+        instrument_name: text
+        exchange: text
+        currency: text
+        security_type: text
+        contract_multiplier: text
+        price_convention: text
+        underlying: text
+        maturity: text
+        coupon_pct: text
+        issuer: text
+        isin: text

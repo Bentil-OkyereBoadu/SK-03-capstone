@@ -1,0 +1,61 @@
+symbol,asset_class,instrument_name,exchange,currency,security_type,contract_multiplier,price_convention,underlying,maturity,coupon_pct,issuer,isin
+AAPL,equity,Apple Inc,XNAS,USD,CS,1,per_unit,,,,,
+MSFT,equity,Microsoft Corp,XNAS,USD,CS,1,per_unit,,,,,
+NVDA,equity,NVIDIA Corp,XNAS,USD,CS,1,per_unit,,,,,
+AMZN,equity,Amazon.com Inc,XNAS,USD,CS,1,per_unit,,,,,
+GOOGL,equity,Alphabet Inc,XNAS,USD,CS,1,per_unit,,,,,
+META,equity,Meta Platforms Inc,XNAS,USD,CS,1,per_unit,,,,,
+AVGO,equity,Broadcom Inc,XNAS,USD,CS,1,per_unit,,,,,
+TSLA,equity,Tesla Inc,XNAS,USD,CS,1,per_unit,,,,,
+AMD,equity,Advanced Micro Devices Inc,XNAS,USD,CS,1,per_unit,,,,,
+NFLX,equity,Netflix Inc,XNAS,USD,CS,1,per_unit,,,,,
+INTC,equity,Intel Corp,XNAS,USD,CS,1,per_unit,,,,,
+QCOM,equity,Qualcomm Inc,XNAS,USD,CS,1,per_unit,,,,,
+JPM,equity,JPMorgan Chase & Co,XNYS,USD,CS,1,per_unit,,,,,
+BAC,equity,Bank of America Corp,XNYS,USD,CS,1,per_unit,,,,,
+GS,equity,Goldman Sachs Group Inc,XNYS,USD,CS,1,per_unit,,,,,
+V,equity,Visa Inc,XNYS,USD,CS,1,per_unit,,,,,
+MA,equity,Mastercard Inc,XNYS,USD,CS,1,per_unit,,,,,
+UNH,equity,UnitedHealth Group Inc,XNYS,USD,CS,1,per_unit,,,,,
+JNJ,equity,Johnson & Johnson,XNYS,USD,CS,1,per_unit,,,,,
+XOM,equity,Exxon Mobil Corp,XNYS,USD,CS,1,per_unit,,,,,
+CVX,equity,Chevron Corp,XNYS,USD,CS,1,per_unit,,,,,
+WMT,equity,Walmart Inc,XNYS,USD,CS,1,per_unit,,,,,
+PG,equity,Procter & Gamble Co,XNYS,USD,CS,1,per_unit,,,,,
+KO,equity,Coca-Cola Co,XNYS,USD,CS,1,per_unit,,,,,
+DIS,equity,Walt Disney Co,XNYS,USD,CS,1,per_unit,,,,,
+BA,equity,Boeing Co,XNYS,USD,CS,1,per_unit,,,,,
+CAT,equity,Caterpillar Inc,XNYS,USD,CS,1,per_unit,,,,,
+SPY,equity,SPDR S&P 500 ETF,ARCX,USD,ETF,1,per_unit,,,,,
+QQQ,equity,Invesco QQQ Trust,XNAS,USD,ETF,1,per_unit,,,,,
+IWM,equity,iShares Russell 2000 ETF,ARCX,USD,ETF,1,per_unit,,,,,
+EURUSD,fx,Euro / US Dollar,OTC,USD,FXSPOT,1,per_unit,EUR,,,,
+GBPUSD,fx,British Pound / US Dollar,OTC,USD,FXSPOT,1,per_unit,GBP,,,,
+AUDUSD,fx,Australian Dollar / US Dollar,OTC,USD,FXSPOT,1,per_unit,AUD,,,,
+NZDUSD,fx,New Zealand Dollar / US Dollar,OTC,USD,FXSPOT,1,per_unit,NZD,,,,
+USDCHF,fx,US Dollar / Swiss Franc,OTC,CHF,FXSPOT,1,per_unit,USD,,,,
+USDCAD,fx,US Dollar / Canadian Dollar,OTC,CAD,FXSPOT,1,per_unit,USD,,,,
+EURGBP,fx,Euro / British Pound,OTC,GBP,FXSPOT,1,per_unit,EUR,,,,
+USDJPY,fx,US Dollar / Japanese Yen,OTC,JPY,FXSPOT,1,per_unit,USD,,,,
+EURJPY,fx,Euro / Japanese Yen,OTC,JPY,FXSPOT,1,per_unit,EUR,,,,
+GBPJPY,fx,British Pound / Japanese Yen,OTC,JPY,FXSPOT,1,per_unit,GBP,,,,
+US10Y,fixed_income,US Treasury 10 Year,OTC,USD,BOND,1,percent_of_par,,2034-11-15,4.250,US TREASURY,US91282CJL54
+US2Y,fixed_income,US Treasury 2 Year,OTC,USD,BOND,1,percent_of_par,,2027-06-30,4.125,US TREASURY,US91282CKY65
+US30Y,fixed_income,US Treasury 30 Year,OTC,USD,BOND,1,percent_of_par,,2055-05-15,4.625,US TREASURY,US912810UH90
+US5Y,fixed_income,US Treasury 5 Year,OTC,USD,BOND,1,percent_of_par,,2030-10-31,4.000,US TREASURY,US91282CJR25
+AAPL,fixed_income,Apple Inc 4.100 2033,OTC,USD,BOND,1,percent_of_par,,2033-08-08,4.100,APPLE INC,US037833EQ26
+MSFT,fixed_income,Microsoft Corp 3.500 2035,OTC,USD,BOND,1,percent_of_par,,2035-02-12,3.500,MICROSOFT CORP,US594918CC23
+JPM,fixed_income,JPMorgan Chase 5.000 2032,OTC,USD,BOND,1,percent_of_par,,2032-01-15,5.000,JPMORGAN CHASE,US46647PCX36
+BAC,fixed_income,Bank of America 4.750 2031,OTC,USD,BOND,1,percent_of_par,,2031-04-22,4.750,BANK OF AMERICA,US06051GJS25
+GS,fixed_income,Goldman Sachs 5.150 2034,OTC,USD,BOND,1,percent_of_par,,2034-05-22,5.150,GOLDMAN SACHS,US38141GXL68
+V,fixed_income,Visa Inc 4.150 2035,OTC,USD,BOND,1,percent_of_par,,2035-12-14,4.150,VISA INC,US92826CAP62
+XOM,fixed_income,Exxon Mobil 4.900 2036,OTC,USD,BOND,1,percent_of_par,,2036-03-01,4.900,EXXON MOBIL,US30231GBH16
+UNH,fixed_income,UnitedHealth 5.350 2036,OTC,USD,BOND,1,percent_of_par,,2036-02-15,5.350,UNITEDHEALTH,US91324PEB34
+ESZ6,futures,E-mini S&P 500 Dec 2026,XCME,USD,FUT,50,per_unit,ES,2026-12-18,,,
+NQZ6,futures,E-mini Nasdaq-100 Dec 2026,XCME,USD,FUT,20,per_unit,NQ,2026-12-18,,,
+CLX6,futures,WTI Crude Oil Nov 2026,XNYM,USD,FUT,1000,per_unit,CL,2026-10-20,,,
+CLZ6,futures,WTI Crude Oil Dec 2026,XNYM,USD,FUT,1000,per_unit,CL,2026-11-20,,,
+GCZ6,futures,Gold Dec 2026,XCEC,USD,FUT,100,per_unit,GC,2026-12-29,,,
+ZNZ6,futures,10-Year T-Note Dec 2026,XCBT,USD,FUT,1000,per_unit,ZN,2026-12-21,,,
+NGX6,futures,Henry Hub Natural Gas Nov 2026,XNYM,USD,FUT,10000,per_unit,NG,2026-10-28,,,
+ZCZ6,futures,Corn Dec 2026,XCBT,USD,FUT,50,per_unit,ZC,2026-12-14,,,

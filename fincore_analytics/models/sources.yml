@@ -1,0 +1,118 @@
+version: 2
+
+sources:
+  - name: fincore_raw
+    description: >
+      Processed fincore datasets copied into the warehouse raw schema before
+      dbt runs. loaded_at is the timestamp of that COPY. Source freshness
+      warns when the newest loaded_at is more than 8 hours before the
+      pipeline runs.
+    schema: raw
+    loader: COPY
+    loaded_at_field: loaded_at
+    freshness:
+      warn_after:
+        count: 8
+        period: hour
+    tables:
+      - name: trades
+        description: >
+          COPY of fincore-processed trades. FIX tags keep their tag number
+          as the column name (quoted in Postgres). side and transact_time
+          are the columns added by the trade clean job. loaded_at is stamped
+          by the COPY.
+        columns:
+          - name: loaded_at
+            description: Warehouse COPY timestamp used for source freshness.
+            data_type: timestamp with time zone
+          - name: side
+            description: BUY or SELL, mapped from FIX tag 54 by the clean job.
+          - name: transact_time
+            description: FIX tag 60 parsed to a timestamp by the clean job.
+          - name: "1"
+            description: FIX Account. Staged as portfolio_id.
+          - name: "6"
+            description: FIX AvgPx. Staged as average_price.
+          - name: "11"
+            description: FIX ClOrdID. Staged as client_order_id.
+          - name: "15"
+            description: FIX Currency.
+          - name: "17"
+            description: FIX ExecID. Staged as exec_id.
+          - name: "31"
+            description: FIX LastPx. First choice for the staged price.
+          - name: "32"
+            description: FIX LastQty. Staged as quantity.
+          - name: "37"
+            description: FIX OrderID. Staged as order_id.
+          - name: "44"
+            description: FIX Price. Staged as order_price.
+          - name: "54"
+            description: FIX Side code, 1 or 2.
+          - name: "55"
+            description: FIX Symbol.
+          - name: "75"
+            description: FIX TradeDate as YYYYMMDD.
+
+      - name: market_data
+        description: >
+          COPY of fincore-processed market data. One row per quote across
+          equity, fx, fixed_income, and futures. close_price is the clean
+          job's print and must be positive. loaded_at is stamped by the COPY.
+        columns:
+          - name: loaded_at
+            description: Warehouse COPY timestamp used for source freshness.
+            data_type: timestamp with time zone
+          - name: asset_class
+            description: equity, fx, fixed_income, or futures.
+          - name: quote_id
+          - name: quote_ts
+            description: Quote timestamp. Used to pick the latest print per symbol.
+          - name: close_price
+            description: Clean close. Equity and futures use last, FX uses mid, bonds use the mid of bid and ask.
+          - name: symbol
+          - name: pair
+            description: FX pair. Canonical symbol for fx quotes.
+          - name: ticker
+            description: Bond ticker. Canonical symbol for fixed_income quotes.
+          - name: exchange
+          - name: currency
+          - name: isin
+          - name: issuer
+          - name: coupon_pct
+          - name: maturity
+          - name: underlying
+          - name: expiry
+
+      - name: portfolio
+        description: >
+          COPY of fincore-processed portfolio positions after mark-to-market.
+          One row per position. mtm_usd is quantity times close times price
+          scale times the FX rate to USD. loaded_at is stamped by the COPY.
+        columns:
+          - name: loaded_at
+            description: Warehouse COPY timestamp used for source freshness.
+            data_type: timestamp with time zone
+          - name: position_id
+          - name: as_of_date
+          - name: snapshot_ts
+          - name: account_id
+            description: Portfolio account. Staged through to agg_portfolio_pnl as portfolio_id.
+          - name: book
+          - name: asset_class
+          - name: instrument_id
+          - name: symbol
+          - name: exchange
+          - name: currency
+          - name: position_quantity
+          - name: cost_price
+          - name: market_price
+          - name: market_value
+          - name: unrealized_pnl
+          - name: contract_multiplier
+          - name: price_convention
+          - name: close_price
+          - name: fx_rate_to_usd
+          - name: price_scale
+          - name: mtm_usd
+            description: Signed USD mark-to-market of the position.

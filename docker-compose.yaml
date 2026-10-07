@@ -1,0 +1,184 @@
+# SK-03 Project: local batch data platform
+# Start:  docker compose up -d
+# Stop:   docker compose down          (keeps data)
+# Reset:  docker compose down -v       (DELETES all data volumes)
+# Config values are read from .env (see .env.example).
+
+x-airflow-common: &airflow-common
+  build: ./docker
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: ${AIRFLOW_EXECUTOR}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@${AIRFLOW_DB_HOST}/${AIRFLOW_DB_NAME}
+    AIRFLOW__CORE__LOAD_EXAMPLES: ${AIRFLOW_LOAD_EXAMPLES}
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: ${AIRFLOW_EXPOSE_CONFIG}
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: ${AIRFLOW_TIMEZONE}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+    MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+    SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    # S3KeySensor reads this connection. Path-style access is required because
+    # the MinIO endpoint is http://minio:9000, not a bucket subdomain.
+    AIRFLOW_CONN_MINIO_S3: '{"conn_type":"aws","login":"${MINIO_ACCESS_KEY}","password":"${MINIO_SECRET_KEY}","extra":{"endpoint_url":"${MINIO_ENDPOINT}","region_name":"us-east-1","config_kwargs":{"signature_version":"s3v4","s3":{"addressing_style":"path"}}}}'
+    WAREHOUSE_HOST: ${WAREHOUSE_HOST}
+    WAREHOUSE_PORT: ${WAREHOUSE_PORT}
+    WAREHOUSE_DB: ${POSTGRES_DB}
+    WAREHOUSE_USER: ${POSTGRES_USER}
+    WAREHOUSE_PASSWORD: ${POSTGRES_PASSWORD}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./jobs:/opt/airflow/jobs
+    - ./dbt:/opt/airflow/dbt
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+    - ./config:/opt/airflow/shared_config
+    - ./fincore_analytics:/opt/airflow/dbt/fincore_analytics
+  depends_on:
+    airflow-db:
+      condition: service_healthy
+
+services:
+
+  # ------------------------------------------------------------------
+  # MinIO — S3-compatible object storage. Simulates Amazon S3 locally.
+  # API on 9000 (what code talks to), web console on 9001 (what YOU use).
+  # ------------------------------------------------------------------
+  minio:
+    # minio/minio was removed from Docker Hub (community images are source-only).
+    # bitnamilegacy/minio is the closest drop-in that still pulls publicly.
+    image: ${MINIO_IMAGE}
+    container_name: minio-fincore
+    ports:
+      - "${MINIO_API_PORT}:${MINIO_API_PORT}"
+      - "${MINIO_CONSOLE_PORT}:${MINIO_CONSOLE_PORT}"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: ${MINIO_BROWSER}
+    volumes:
+      - minio-data-fincore:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${MINIO_API_PORT}/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------------
+  # Airflow's internal metadata database. Airflow stores DAG runs,
+  # task states, connections, and variables here. You never query it.
+  # ------------------------------------------------------------------
+  airflow-db:
+    image: ${POSTGRES_IMAGE}
+    container_name: airflow-db-fincore
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME}
+    volumes:
+      - airflow-db-data-fincore:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------------
+  # The analytics WAREHOUSE — where dbt builds models and analysts query.
+  # In production this would be Redshift/Snowflake/BigQuery.
+  # Exposed on host port 5433 so you can connect with any SQL client.
+  # ------------------------------------------------------------------
+  warehouse:
+    image: ${POSTGRES_IMAGE}
+    container_name: warehouse-fincore
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${WAREHOUSE_HOST_PORT}:${WAREHOUSE_PORT}"
+    volumes:
+      - warehouse-data-fincore:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------------
+  # Spark master — coordinates work. Web UI on host port 8081.
+  # ------------------------------------------------------------------
+  spark-master:
+    image: ${SPARK_IMAGE}
+    container_name: spark-master-fincore
+    environment:
+      SPARK_MODE: ${SPARK_MASTER_MODE}
+    ports:
+      - "${SPARK_UI_HOST_PORT}:${SPARK_UI_CONTAINER_PORT}"   # Spark master web UI (8080 inside; 8081 on your machine because Airflow's UI takes 8080)
+      - "${SPARK_MASTER_PORT}:${SPARK_MASTER_PORT}"   # where workers and jobs connect
+      - "${SPARK_APP_UI_PORT}:${SPARK_APP_UI_PORT}"   # Spark UI (driver)
+    volumes:
+      - ./jobs:/opt/jobs
+      - ./data:/opt/data
+
+  # ------------------------------------------------------------------
+  # Spark worker — does the actual data processing.
+  # ------------------------------------------------------------------
+  spark-worker:
+    image: ${SPARK_IMAGE}
+    container_name: spark-worker-fincore
+    environment:
+      SPARK_MODE: ${SPARK_WORKER_MODE}
+      SPARK_MASTER_URL: ${SPARK_MASTER_URL}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY}
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES}
+    depends_on:
+      - spark-master
+    volumes:
+      - ./jobs:/opt/jobs
+      - ./data:/opt/data
+
+  # ------------------------------------------------------------------
+  # Airflow: one-time init (creates DB tables + admin user), then
+  # webserver (UI on 8080) and scheduler (runs your DAGs).
+  # ------------------------------------------------------------------
+  airflow-init:
+    <<: *airflow-common
+    container_name: airflow-init-fincore
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username ${AIRFLOW_ADMIN_USER} --password ${AIRFLOW_ADMIN_PASSWORD} \
+          --firstname ${AIRFLOW_ADMIN_FIRSTNAME} --lastname ${AIRFLOW_ADMIN_LASTNAME} \
+          --role ${AIRFLOW_ADMIN_ROLE} --email ${AIRFLOW_ADMIN_EMAIL}
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: airflow-webserver-fincore
+    command: webserver
+    ports:
+      - "${AIRFLOW_WEBSERVER_PORT}:${AIRFLOW_WEBSERVER_PORT}"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${AIRFLOW_WEBSERVER_PORT}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: airflow-scheduler-fincore
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  minio-data-fincore:
+  airflow-db-data-fincore:
+  warehouse-data-fincore:
